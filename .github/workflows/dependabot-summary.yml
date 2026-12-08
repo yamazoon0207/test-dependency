@@ -35,17 +35,34 @@ jobs:
             | group_by(.security_advisory.severity)
             | map({key: .[0].security_advisory.severity, value: length}) | from_entries as $c
             | $s | map("\(.): \($c[.] // 0)") | join(" / ")' all.json)
-          top=$(jq -r '
-            map(select(.security_advisory.severity == "critical" or .security_advisory.severity == "high"))
-            | sort_by(if .security_advisory.severity == "critical" then 0 else 1 end)
+          # ライブラリ（名前の大文字小文字は無視）とファイルごとにまとめる
+          top=$(jq -r --arg repo "$REPO" '
+            group_by([(.dependency.package.name|ascii_downcase), .dependency.manifest_path])
+            | map({
+                name: (.[0].dependency.package.name|ascii_downcase),
+                manifest: .[0].dependency.manifest_path,
+                c: (map(select(.security_advisory.severity=="critical"))|length),
+                h: (map(select(.security_advisory.severity=="high"))|length),
+                m: (map(select(.security_advisory.severity=="medium"))|length),
+                l: (map(select(.security_advisory.severity=="low"))|length),
+                fix: (map(.security_vulnerability.first_patched_version.identifier // empty)
+                      | max_by(split(".")|map(tonumber? // 0)))
+              })
+            | sort_by(-.c, -.h, -.m)
             | .[:10]
-            | map("• [\(.security_advisory.severity)] \(.dependency.package.name) (\(.dependency.manifest_path)) <\(.html_url)|#\(.number)>")
+            | map("• *\(.name)* (\(.manifest)) — "
+                  + ([ (if .c>0 then "critical \(.c)" else empty end),
+                       (if .h>0 then "high \(.h)" else empty end),
+                       (if .m>0 then "medium \(.m)" else empty end),
+                       (if .l>0 then "low \(.l)" else empty end) ] | join(" / "))
+                  + (if .fix then "  → \(.fix) 以上で解消" else "  → 修正版なし" end)
+                  + "  <https://github.com/\($repo)/security/dependabot?q=is%3Aopen+package%3A\(.name)|一覧>")
             | join("\n")' all.json)
           {
             echo "TEXT<<EOF_TEXT"
             echo "*Dependabot alerts: $REPO*"
             echo "open: $total  ($counts)"
-            if [ -n "$top" ]; then echo "Critical / High（最大10件）:"; echo "$top"; fi
+            if [ -n "$top" ]; then echo "ライブラリ別（重大度順・最大10件）:"; echo "$top"; fi
             echo "<https://github.com/$REPO/security/dependabot|一覧を開く>"
             echo "EOF_TEXT"
           } >> "$GITHUB_ENV"
