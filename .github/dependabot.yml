@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    # 依存ファイルが複数フォルダにあるので directories で列挙（Wiki 施策6）
+    directories:
+      - "/app"
+      - "/dags"
+    schedule:
+      interval: "monthly"          # 通常更新は月1回（Wiki 施策2）
+    cooldown:
+      default-days: 7              # 新バージョン公開から7日待つ（Wiki 施策2）
+    groups:
+      # 脆弱性の修正は1つの PR にまとめる（Wiki 施策1）
+      python-security:
+        applies-to: security-updates
+        patterns: ["*"]
+      # 通常のマイナー/パッチ更新もまとめる（Wiki 施策2）
+      python-minor-patch:
+        applies-to: version-updates
+        update-types: ["minor", "patch"]
