@@ -1,0 +1,48 @@
+# 施策5: 依存パッケージの脆弱性チェックの共通ワークフロー
+# 他のリポジトリからは
+#   uses: yamazoon0207/test-dependency/.github/workflows/dependency-audit-reusable.yml@main
+# の形で呼び出せる
+name: Dependency audit (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      requirements:
+        description: "チェックする requirements.txt（スペース区切り）"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Run pip-audit
+        env:
+          REQUIREMENTS: ${{ inputs.requirements }}
+        run: |
+          pip install --quiet pip-audit
+          status=0
+          for f in $REQUIREMENTS; do
+            echo "::group::pip-audit $f"
+            pip-audit -r "$f" --desc on || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+  osv-scanner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run OSV-Scanner
+        uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
+        with:
+          scan-args: |-
+            --recursive
+            ./

@@ -5,10 +5,15 @@ updates:
     directories:
       - "/app"
       - "/dags"
+      - "/legacy"
     schedule:
       interval: "monthly"          # 通常更新は月1回（Wiki 施策2）
     cooldown:
       default-days: 7              # 新バージョン公開から7日待つ（Wiki 施策2）
+    ignore:
+      # 通常更新ではメジャー更新の PR を作らない（Wiki 施策2）
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       # 脆弱性の修正は1つの PR にまとめる（Wiki 施策1）
       python-security:
@@ -18,3 +23,12 @@ updates:
       python-minor-patch:
         applies-to: version-updates
         update-types: ["minor", "patch"]
+
+  # GitHub Actions のバージョンも更新対象にする
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      actions:
+        patterns: ["*"]

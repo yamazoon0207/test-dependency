@@ -1,0 +1,16 @@
+# 施策7: CI で脆弱性をチェックする（どのブランチの PR でも動く）
+name: Dependency audit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    uses: ./.github/workflows/dependency-audit-reusable.yml
+    with:
+      requirements: app/requirements.txt dags/requirements.txt legacy/requirements.txt
